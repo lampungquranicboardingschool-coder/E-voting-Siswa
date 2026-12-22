@@ -1,0 +1,6 @@
+{
+  "name": "E-VOTING LQBS",
+  "description": "Sistem pemungutan suara elektronik resmi SMK IT Lampung Qur'anic Bilingual School yang aman, rahasia, transparan, dan berbasis Firebase.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

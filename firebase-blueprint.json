@@ -1,0 +1,615 @@
+{
+  "entities": {
+    "User": {
+      "title": "User",
+      "description": "Akun pengguna dan peran akses (RBAC) dalam sistem E-VOTING LQBS.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "maxLength": 160
+        },
+        "displayName": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "role": {
+          "type": "string",
+          "enum": ["super_admin", "panitia", "pengawas", "student"]
+        },
+        "studentId": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "nis": {
+          "type": "string",
+          "maxLength": 32
+        },
+        "kelas": {
+          "type": "string",
+          "maxLength": 40
+        },
+        "status": {
+          "type": "string",
+          "enum": ["aktif", "nonaktif"]
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["uid", "email", "displayName", "role", "studentId", "nis", "kelas", "status", "createdAt", "updatedAt"]
+    },
+    "StaffInvite": {
+      "title": "StaffInvite",
+      "description": "Penetapan peran administrator, panitia, atau pengawas berdasarkan email sebelum login pertama.",
+      "type": "object",
+      "properties": {
+        "email": {
+          "type": "string",
+          "format": "email",
+          "maxLength": 160
+        },
+        "displayName": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "role": {
+          "type": "string",
+          "enum": ["super_admin", "panitia", "pengawas"]
+        },
+        "createdBy": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["email", "displayName", "role", "createdBy", "createdAt"]
+    },
+    "Student": {
+      "title": "Student",
+      "description": "Master data siswa pemilih SMK IT LQBS.",
+      "type": "object",
+      "properties": {
+        "nis": {
+          "type": "string",
+          "maxLength": 32
+        },
+        "nisn": {
+          "type": "string",
+          "maxLength": 32
+        },
+        "namaLengkap": {
+          "type": "string",
+          "maxLength": 140
+        },
+        "jenisKelamin": {
+          "type": "string",
+          "enum": ["L", "P"]
+        },
+        "kelas": {
+          "type": "string",
+          "maxLength": 40
+        },
+        "tingkat": {
+          "type": "string",
+          "enum": ["X", "XI", "XII"]
+        },
+        "tahunMasuk": {
+          "type": "string",
+          "maxLength": 10
+        },
+        "username": {
+          "type": "string",
+          "maxLength": 64
+        },
+        "email": {
+          "type": "string",
+          "maxLength": 160
+        },
+        "statusAkun": {
+          "type": "string",
+          "enum": ["aktif", "nonaktif"]
+        },
+        "linkedUid": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["nis", "nisn", "namaLengkap", "jenisKelamin", "kelas", "tingkat", "tahunMasuk", "username", "email", "statusAkun", "linkedUid", "createdAt", "updatedAt"]
+    },
+    "Election": {
+      "title": "Election",
+      "description": "Kegiatan pemilihan siswa (OSIS, Ketua Angkatan, Duta Sekolah, dll).",
+      "type": "object",
+      "properties": {
+        "namaKegiatan": {
+          "type": "string",
+          "maxLength": 160
+        },
+        "deskripsi": {
+          "type": "string",
+          "maxLength": 1000
+        },
+        "jenisPemilihan": {
+          "type": "string",
+          "enum": ["OSIS", "Ketua Angkatan", "Duta Sekolah", "Perwakilan Siswa", "Lainnya"]
+        },
+        "tanggalMulai": {
+          "type": "string",
+          "maxLength": 20
+        },
+        "jamMulai": {
+          "type": "string",
+          "maxLength": 10
+        },
+        "tanggalSelesai": {
+          "type": "string",
+          "maxLength": 20
+        },
+        "jamSelesai": {
+          "type": "string",
+          "maxLength": 10
+        },
+        "pesertaBerhak": {
+          "type": "string",
+          "enum": ["semua_aktif", "kelas_tertentu"]
+        },
+        "kelasDiikutsertakan": {
+          "type": "array",
+          "description": "Daftar kelas maksimal 30 elemen"
+        },
+        "status": {
+          "type": "string",
+          "enum": ["draft", "dijadwalkan", "berlangsung", "ditutup", "diumumkan"]
+        },
+        "createdBy": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["namaKegiatan", "deskripsi", "jenisPemilihan", "tanggalMulai", "jamMulai", "tanggalSelesai", "jamSelesai", "pesertaBerhak", "kelasDiikutsertakan", "status", "createdBy", "createdAt", "updatedAt"]
+    },
+    "Candidate": {
+      "title": "Candidate",
+      "description": "Data calon kandidat dalam sebuah kegiatan pemilihan.",
+      "type": "object",
+      "properties": {
+        "electionId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "nomorUrut": {
+          "type": "number"
+        },
+        "fotoUrl": {
+          "type": "string",
+          "maxLength": 800
+        },
+        "namaKetua": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "namaWakilKetua": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "kelas": {
+          "type": "string",
+          "maxLength": 80
+        },
+        "visi": {
+          "type": "string",
+          "maxLength": 1000
+        },
+        "misi": {
+          "type": "string",
+          "maxLength": 2000
+        },
+        "programKerja": {
+          "type": "string",
+          "maxLength": 2000
+        },
+        "motto": {
+          "type": "string",
+          "maxLength": 300
+        },
+        "profilSingkat": {
+          "type": "string",
+          "maxLength": 1000
+        },
+        "status": {
+          "type": "string",
+          "enum": ["aktif", "nonaktif"]
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["electionId", "nomorUrut", "fotoUrl", "namaKetua", "namaWakilKetua", "kelas", "visi", "misi", "programKerja", "motto", "profilSingkat", "status", "createdAt", "updatedAt"]
+    },
+    "EligibleVoter": {
+      "title": "EligibleVoter",
+      "description": "Daftar pemilih yang memenuhi syarat untuk satu kegiatan pemilihan (terpisah dari suara).",
+      "type": "object",
+      "properties": {
+        "electionId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "studentId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "voterUid": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "nis": {
+          "type": "string",
+          "maxLength": 32
+        },
+        "namaLengkap": {
+          "type": "string",
+          "maxLength": 140
+        },
+        "kelas": {
+          "type": "string",
+          "maxLength": 40
+        },
+        "tingkat": {
+          "type": "string",
+          "enum": ["X", "XI", "XII"]
+        },
+        "status": {
+          "type": "string",
+          "enum": ["eligible", "revoked"]
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["electionId", "studentId", "voterUid", "nis", "namaLengkap", "kelas", "tingkat", "status", "createdAt"]
+    },
+    "VoterStatus": {
+      "title": "VoterStatus",
+      "description": "Status bahwa seorang siswa sudah menggunakan hak pilih. TIDAK PERNAH memuat pilihan kandidat atau ID dokumen suara.",
+      "type": "object",
+      "properties": {
+        "electionId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "voterUid": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "studentId": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "kelas": {
+          "type": "string",
+          "maxLength": 40
+        },
+        "tingkat": {
+          "type": "string",
+          "enum": ["X", "XI", "XII"]
+        },
+        "hasVoted": {
+          "type": "boolean"
+        },
+        "receiptCode": {
+          "type": "string",
+          "maxLength": 40
+        },
+        "votedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["electionId", "voterUid", "studentId", "kelas", "tingkat", "hasVoted", "receiptCode", "votedAt"]
+    },
+    "VoteLock": {
+      "title": "VoteLock",
+      "description": "Kunci atomik sekali tulis yang tidak dapat dibaca oleh siapa pun (allow read: if false) untuk menjamin 1 siswa = 1 suara di tingkat transaksi database.",
+      "type": "object",
+      "properties": {
+        "electionId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "voteId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["electionId", "voteId", "createdAt"]
+    },
+    "Vote": {
+      "title": "Vote",
+      "description": "Dokumen suara anonim tanpa identitas pribadi siswa sama sekali.",
+      "type": "object",
+      "properties": {
+        "electionId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "candidateId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "isValid": {
+          "type": "boolean"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["electionId", "candidateId", "isValid", "createdAt"]
+    },
+    "ElectionResult": {
+      "title": "ElectionResult",
+      "description": "Hasil agregasi resmi yang dihitung dari dokumen suara anonim setelah pemilihan ditutup.",
+      "type": "object",
+      "properties": {
+        "electionId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "totalRegistered": {
+          "type": "number"
+        },
+        "totalVotes": {
+          "type": "number"
+        },
+        "totalValidVotes": {
+          "type": "number"
+        },
+        "totalInvalidVotes": {
+          "type": "number"
+        },
+        "candidateTotals": {
+          "type": "object"
+        },
+        "verifiedByName": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "verifiedByUid": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "published": {
+          "type": "boolean"
+        },
+        "computedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["electionId", "totalRegistered", "totalVotes", "totalValidVotes", "totalInvalidVotes", "candidateTotals", "verifiedByName", "verifiedByUid", "published", "computedAt"]
+    },
+    "Announcement": {
+      "title": "Announcement",
+      "description": "Notifikasi internal pemilihan untuk siswa, panitia, dan pengawas.",
+      "type": "object",
+      "properties": {
+        "electionId": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "judul": {
+          "type": "string",
+          "maxLength": 160
+        },
+        "isi": {
+          "type": "string",
+          "maxLength": 1000
+        },
+        "kategori": {
+          "type": "string",
+          "enum": ["pengumuman", "segera_dimulai", "berlangsung", "pengingat", "ditutup", "hasil"]
+        },
+        "createdBy": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["electionId", "judul", "isi", "kategori", "createdBy", "createdAt"]
+    },
+    "AuditLog": {
+      "title": "AuditLog",
+      "description": "Catatan aktivitas administratif sistem tanpa pilihan kandidat atau penghubung identitas pemilih.",
+      "type": "object",
+      "properties": {
+        "actorUid": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "actorName": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "actorRole": {
+          "type": "string",
+          "maxLength": 40
+        },
+        "action": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "target": {
+          "type": "string",
+          "maxLength": 180
+        },
+        "detail": {
+          "type": "string",
+          "maxLength": 600
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["actorUid", "actorName", "actorRole", "action", "target", "detail", "createdAt"]
+    },
+    "SchoolSettings": {
+      "title": "SchoolSettings",
+      "description": "Pengaturan identitas sekolah dan penandatangan berita acara.",
+      "type": "object",
+      "properties": {
+        "namaSekolah": {
+          "type": "string",
+          "maxLength": 160
+        },
+        "namaAplikasi": {
+          "type": "string",
+          "maxLength": 80
+        },
+        "alamat": {
+          "type": "string",
+          "maxLength": 300
+        },
+        "tahunAjaran": {
+          "type": "string",
+          "maxLength": 30
+        },
+        "kepalaSekolah": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "ketuaPanitia": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "namaPengawas": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "logoUrl": {
+          "type": "string",
+          "maxLength": 600
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["namaSekolah", "namaAplikasi", "alamat", "tahunAjaran", "kepalaSekolah", "ketuaPanitia", "namaPengawas", "logoUrl", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/users/{uid}": {
+      "schema": { "$ref": "#/entities/User" },
+      "description": "Profil pengguna dan peran RBAC."
+    },
+    "/staff_invites/{emailId}": {
+      "schema": { "$ref": "#/entities/StaffInvite" },
+      "description": "Undangan penetapan peran staff berdasarkan email."
+    },
+    "/students/{studentId}": {
+      "schema": { "$ref": "#/entities/Student" },
+      "description": "Master data siswa pemilih."
+    },
+    "/elections/{electionId}": {
+      "schema": { "$ref": "#/entities/Election" },
+      "description": "Daftar kegiatan pemilihan."
+    },
+    "/candidates/{candidateId}": {
+      "schema": { "$ref": "#/entities/Candidate" },
+      "description": "Daftar kandidat per pemilihan."
+    },
+    "/eligible_voters/{eligibilityId}": {
+      "schema": { "$ref": "#/entities/EligibleVoter" },
+      "description": "Daftar pemilih memenuhi syarat per pemilihan."
+    },
+    "/voter_status/{statusId}": {
+      "schema": { "$ref": "#/entities/VoterStatus" },
+      "description": "Status penggunaan hak pilih tanpa pilihan kandidat."
+    },
+    "/vote_locks/{lockId}": {
+      "schema": { "$ref": "#/entities/VoteLock" },
+      "description": "Kunci atomik sekali tulis yang tidak dapat dibaca untuk mencegah suara ganda."
+    },
+    "/votes/{voteId}": {
+      "schema": { "$ref": "#/entities/Vote" },
+      "description": "Suara anonim tanpa identitas pribadi pemilih."
+    },
+    "/election_results/{electionId}": {
+      "schema": { "$ref": "#/entities/ElectionResult" },
+      "description": "Hasil agregasi resmi pemilihan."
+    },
+    "/announcements/{announcementId}": {
+      "schema": { "$ref": "#/entities/Announcement" },
+      "description": "Notifikasi dan pengumuman pemilihan."
+    },
+    "/audit_logs/{logId}": {
+      "schema": { "$ref": "#/entities/AuditLog" },
+      "description": "Log audit konfigurasi sistem tanpa isi pilihan."
+    },
+    "/school_settings/{settingId}": {
+      "schema": { "$ref": "#/entities/SchoolSettings" },
+      "description": "Identitas sekolah dan penandatangan berita acara."
+    }
+  }
+}

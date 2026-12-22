@@ -1,0 +1,676 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // ------------------------------------------------------------------
+    // GLOBAL PRIMITIVES & RBAC HELPERS
+    // ------------------------------------------------------------------
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isEmailKey(emailId) {
+      return emailId is string && emailId.size() >= 3 && emailId.size() <= 160 && emailId.matches('^[a-zA-Z0-9._%+\\-@]+$');
+    }
+
+    function isBootstrappedAdmin() {
+      return isVerifiedUser() &&
+        request.auth.token.email == 'lampungquranicboardingschool@gmail.com';
+    }
+
+    function hasUserDoc() {
+      return isVerifiedUser() &&
+        exists(/databases/$(database)/documents/users/$(request.auth.uid));
+    }
+
+    function userDoc() {
+      return get(/databases/$(database)/documents/users/$(request.auth.uid)).data;
+    }
+
+    function isSuperAdmin() {
+      return isBootstrappedAdmin() ||
+        (hasUserDoc() && userDoc().role == 'super_admin' && userDoc().status == 'aktif');
+    }
+
+    function isPanitia() {
+      return isSuperAdmin() ||
+        (hasUserDoc() && userDoc().role == 'panitia' && userDoc().status == 'aktif');
+    }
+
+    function isPengawas() {
+      return isSuperAdmin() ||
+        (hasUserDoc() && userDoc().role == 'pengawas' && userDoc().status == 'aktif');
+    }
+
+    function isStaff() {
+      return isSuperAdmin() ||
+        (hasUserDoc() &&
+          (userDoc().role == 'panitia' || userDoc().role == 'pengawas') &&
+          userDoc().status == 'aktif');
+    }
+
+    function isOwner(uid) {
+      return isVerifiedUser() && request.auth.uid == uid;
+    }
+
+    // ------------------------------------------------------------------
+    // VALIDATION BLUEPRINTS (mirrors firebase-blueprint.json)
+    // ------------------------------------------------------------------
+    function isValidUser(data) {
+      return data.keys().hasAll([
+          'uid', 'email', 'displayName', 'role', 'studentId', 'nis', 'kelas', 'status', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'uid', 'email', 'displayName', 'role', 'studentId', 'nis', 'kelas', 'status', 'createdAt', 'updatedAt'
+        ]) &&
+        isValidId(data.uid) &&
+        data.email is string && data.email.size() >= 3 && data.email.size() <= 160 &&
+        data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 120 &&
+        data.role in ['super_admin', 'panitia', 'pengawas', 'student'] &&
+        data.studentId is string && data.studentId.size() <= 128 &&
+        data.nis is string && data.nis.size() <= 32 &&
+        data.kelas is string && data.kelas.size() <= 40 &&
+        data.status in ['aktif', 'nonaktif'] &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidStaffInvite(data) {
+      return data.keys().hasAll(['email', 'displayName', 'role', 'createdBy', 'createdAt']) &&
+        data.keys().hasOnly(['email', 'displayName', 'role', 'createdBy', 'createdAt']) &&
+        data.email is string && data.email.size() >= 3 && data.email.size() <= 160 &&
+        data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 120 &&
+        data.role in ['super_admin', 'panitia', 'pengawas'] &&
+        isValidId(data.createdBy) &&
+        data.createdBy == request.auth.uid &&
+        data.createdAt is timestamp;
+    }
+
+    function isValidStudent(data) {
+      return data.keys().hasAll([
+          'nis', 'nisn', 'namaLengkap', 'jenisKelamin', 'kelas', 'tingkat',
+          'tahunMasuk', 'username', 'email', 'statusAkun', 'linkedUid', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'nis', 'nisn', 'namaLengkap', 'jenisKelamin', 'kelas', 'tingkat',
+          'tahunMasuk', 'username', 'email', 'statusAkun', 'linkedUid', 'createdAt', 'updatedAt'
+        ]) &&
+        data.nis is string && data.nis.size() >= 1 && data.nis.size() <= 32 &&
+        data.nisn is string && data.nisn.size() <= 32 &&
+        data.namaLengkap is string && data.namaLengkap.size() >= 1 && data.namaLengkap.size() <= 140 &&
+        data.jenisKelamin in ['L', 'P'] &&
+        data.kelas is string && data.kelas.size() >= 1 && data.kelas.size() <= 40 &&
+        data.tingkat in ['X', 'XI', 'XII'] &&
+        data.tahunMasuk is string && data.tahunMasuk.size() <= 10 &&
+        data.username is string && data.username.size() <= 64 &&
+        data.email is string && data.email.size() <= 160 &&
+        data.statusAkun in ['aktif', 'nonaktif'] &&
+        data.linkedUid is string && data.linkedUid.size() <= 128 &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidElection(data) {
+      return data.keys().hasAll([
+          'namaKegiatan', 'deskripsi', 'jenisPemilihan', 'tanggalMulai', 'jamMulai',
+          'tanggalSelesai', 'jamSelesai', 'pesertaBerhak', 'kelasDiikutsertakan',
+          'status', 'createdBy', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'namaKegiatan', 'deskripsi', 'jenisPemilihan', 'tanggalMulai', 'jamMulai',
+          'tanggalSelesai', 'jamSelesai', 'pesertaBerhak', 'kelasDiikutsertakan',
+          'status', 'createdBy', 'createdAt', 'updatedAt'
+        ]) &&
+        data.namaKegiatan is string && data.namaKegiatan.size() >= 1 && data.namaKegiatan.size() <= 160 &&
+        data.deskripsi is string && data.deskripsi.size() <= 1000 &&
+        data.jenisPemilihan in ['OSIS', 'Ketua Angkatan', 'Duta Sekolah', 'Perwakilan Siswa', 'Lainnya'] &&
+        data.tanggalMulai is string && data.tanggalMulai.size() <= 20 &&
+        data.jamMulai is string && data.jamMulai.size() <= 10 &&
+        data.tanggalSelesai is string && data.tanggalSelesai.size() <= 20 &&
+        data.jamSelesai is string && data.jamSelesai.size() <= 10 &&
+        data.pesertaBerhak in ['semua_aktif', 'kelas_tertentu'] &&
+        data.kelasDiikutsertakan is list && data.kelasDiikutsertakan.size() <= 30 &&
+        (data.kelasDiikutsertakan.size() == 0 || data.kelasDiikutsertakan[0] is string) &&
+        data.status in ['draft', 'dijadwalkan', 'berlangsung', 'ditutup', 'diumumkan'] &&
+        isValidId(data.createdBy) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidCandidate(data) {
+      return data.keys().hasAll([
+          'electionId', 'nomorUrut', 'fotoUrl', 'namaKetua', 'namaWakilKetua',
+          'kelas', 'visi', 'misi', 'programKerja', 'motto', 'profilSingkat',
+          'status', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'electionId', 'nomorUrut', 'fotoUrl', 'namaKetua', 'namaWakilKetua',
+          'kelas', 'visi', 'misi', 'programKerja', 'motto', 'profilSingkat',
+          'status', 'createdAt', 'updatedAt'
+        ]) &&
+        isValidId(data.electionId) &&
+        data.nomorUrut is number && data.nomorUrut >= 1 && data.nomorUrut <= 50 &&
+        data.fotoUrl is string && data.fotoUrl.size() <= 800 &&
+        data.namaKetua is string && data.namaKetua.size() >= 1 && data.namaKetua.size() <= 120 &&
+        data.namaWakilKetua is string && data.namaWakilKetua.size() <= 120 &&
+        data.kelas is string && data.kelas.size() >= 1 && data.kelas.size() <= 80 &&
+        data.visi is string && data.visi.size() <= 1000 &&
+        data.misi is string && data.misi.size() <= 2000 &&
+        data.programKerja is string && data.programKerja.size() <= 2000 &&
+        data.motto is string && data.motto.size() <= 300 &&
+        data.profilSingkat is string && data.profilSingkat.size() <= 1000 &&
+        data.status in ['aktif', 'nonaktif'] &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidEligibleVoter(data) {
+      return data.keys().hasAll([
+          'electionId', 'studentId', 'voterUid', 'nis', 'namaLengkap', 'kelas', 'tingkat', 'status', 'createdAt'
+        ]) &&
+        data.keys().hasOnly([
+          'electionId', 'studentId', 'voterUid', 'nis', 'namaLengkap', 'kelas', 'tingkat', 'status', 'createdAt'
+        ]) &&
+        isValidId(data.electionId) &&
+        isValidId(data.studentId) &&
+        data.voterUid is string && data.voterUid.size() <= 128 &&
+        data.nis is string && data.nis.size() <= 32 &&
+        data.namaLengkap is string && data.namaLengkap.size() <= 140 &&
+        data.kelas is string && data.kelas.size() <= 40 &&
+        data.tingkat in ['X', 'XI', 'XII'] &&
+        data.status in ['eligible', 'revoked'] &&
+        data.createdAt is timestamp;
+    }
+
+    function isValidVoterStatus(data) {
+      return data.keys().hasAll([
+          'electionId', 'voterUid', 'studentId', 'kelas', 'tingkat', 'hasVoted', 'receiptCode', 'votedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'electionId', 'voterUid', 'studentId', 'kelas', 'tingkat', 'hasVoted', 'receiptCode', 'votedAt'
+        ]) &&
+        isValidId(data.electionId) &&
+        isValidId(data.voterUid) &&
+        data.studentId is string && data.studentId.size() <= 128 &&
+        data.kelas is string && data.kelas.size() <= 40 &&
+        data.tingkat in ['X', 'XI', 'XII'] &&
+        data.hasVoted is bool &&
+        data.receiptCode is string && data.receiptCode.size() >= 6 && data.receiptCode.size() <= 40 &&
+        data.votedAt is timestamp;
+    }
+
+    function isValidVoteLock(data) {
+      return data.keys().hasAll(['electionId', 'voteId', 'createdAt']) &&
+        data.keys().hasOnly(['electionId', 'voteId', 'createdAt']) &&
+        isValidId(data.electionId) &&
+        isValidId(data.voteId) &&
+        data.createdAt is timestamp;
+    }
+
+    function isValidVote(data) {
+      // Strictly anonymous: no voterUid, studentId, nis, username, email, or receiptCode allowed
+      return data.keys().hasAll(['electionId', 'candidateId', 'isValid', 'createdAt']) &&
+        data.keys().hasOnly(['electionId', 'candidateId', 'isValid', 'createdAt']) &&
+        isValidId(data.electionId) &&
+        isValidId(data.candidateId) &&
+        data.isValid is bool &&
+        data.createdAt is timestamp;
+    }
+
+    function isValidElectionResult(data) {
+      return data.keys().hasAll([
+          'electionId', 'totalRegistered', 'totalVotes', 'totalValidVotes', 'totalInvalidVotes',
+          'candidateTotals', 'verifiedByName', 'verifiedByUid', 'published', 'computedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'electionId', 'totalRegistered', 'totalVotes', 'totalValidVotes', 'totalInvalidVotes',
+          'candidateTotals', 'verifiedByName', 'verifiedByUid', 'published', 'computedAt'
+        ]) &&
+        isValidId(data.electionId) &&
+        data.totalRegistered is number && data.totalRegistered >= 0 &&
+        data.totalVotes is number && data.totalVotes >= 0 &&
+        data.totalValidVotes is number && data.totalValidVotes >= 0 &&
+        data.totalInvalidVotes is number && data.totalInvalidVotes >= 0 &&
+        data.candidateTotals is map && data.candidateTotals.size() <= 50 &&
+        data.verifiedByName is string && data.verifiedByName.size() <= 120 &&
+        isValidId(data.verifiedByUid) &&
+        data.published is bool &&
+        data.computedAt is timestamp;
+    }
+
+    function isValidAnnouncement(data) {
+      return data.keys().hasAll(['electionId', 'judul', 'isi', 'kategori', 'createdBy', 'createdAt']) &&
+        data.keys().hasOnly(['electionId', 'judul', 'isi', 'kategori', 'createdBy', 'createdAt']) &&
+        data.electionId is string && data.electionId.size() <= 128 &&
+        data.judul is string && data.judul.size() >= 1 && data.judul.size() <= 160 &&
+        data.isi is string && data.isi.size() >= 1 && data.isi.size() <= 1000 &&
+        data.kategori in ['pengumuman', 'segera_dimulai', 'berlangsung', 'pengingat', 'ditutup', 'hasil'] &&
+        isValidId(data.createdBy) &&
+        data.createdAt is timestamp;
+    }
+
+    function isValidAuditLog(data) {
+      return data.keys().hasAll(['actorUid', 'actorName', 'actorRole', 'action', 'target', 'detail', 'createdAt']) &&
+        data.keys().hasOnly(['actorUid', 'actorName', 'actorRole', 'action', 'target', 'detail', 'createdAt']) &&
+        isValidId(data.actorUid) &&
+        data.actorName is string && data.actorName.size() <= 120 &&
+        data.actorRole is string && data.actorRole.size() <= 40 &&
+        data.action is string && data.action.size() >= 1 && data.action.size() <= 120 &&
+        data.target is string && data.target.size() <= 180 &&
+        data.detail is string && data.detail.size() <= 600 &&
+        data.createdAt is timestamp;
+    }
+
+    function isValidSchoolSettings(data) {
+      return data.keys().hasAll([
+          'namaSekolah', 'namaAplikasi', 'alamat', 'tahunAjaran',
+          'kepalaSekolah', 'ketuaPanitia', 'namaPengawas', 'logoUrl', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'namaSekolah', 'namaAplikasi', 'alamat', 'tahunAjaran',
+          'kepalaSekolah', 'ketuaPanitia', 'namaPengawas', 'logoUrl', 'updatedAt'
+        ]) &&
+        data.namaSekolah is string && data.namaSekolah.size() >= 1 && data.namaSekolah.size() <= 160 &&
+        data.namaAplikasi is string && data.namaAplikasi.size() >= 1 && data.namaAplikasi.size() <= 80 &&
+        data.alamat is string && data.alamat.size() <= 300 &&
+        data.tahunAjaran is string && data.tahunAjaran.size() <= 30 &&
+        data.kepalaSekolah is string && data.kepalaSekolah.size() <= 120 &&
+        data.ketuaPanitia is string && data.ketuaPanitia.size() <= 120 &&
+        data.namaPengawas is string && data.namaPengawas.size() <= 120 &&
+        data.logoUrl is string && data.logoUrl.size() <= 600 &&
+        data.updatedAt is timestamp;
+    }
+
+    // ------------------------------------------------------------------
+    // 1. USERS (PII isolated to owner or super_admin)
+    // ------------------------------------------------------------------
+    match /users/{uid} {
+      allow get: if isVerifiedUser() && isValidId(uid) && (isOwner(uid) || isSuperAdmin());
+      allow list: if isVerifiedUser() && (isSuperAdmin() || existing().uid == request.auth.uid);
+
+      allow create: if isVerifiedUser() && isValidId(uid) && isValidUser(incoming()) &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time &&
+        (
+          (
+            isOwner(uid) &&
+            incoming().uid == request.auth.uid &&
+            incoming().email == request.auth.token.email &&
+            incoming().status == 'aktif' &&
+            (
+              (isBootstrappedAdmin() && incoming().role == 'super_admin') ||
+              (incoming().role == 'student') ||
+              (
+                exists(/databases/$(database)/documents/staff_invites/$(request.auth.token.email)) &&
+                get(/databases/$(database)/documents/staff_invites/$(request.auth.token.email)).data.role == incoming().role
+              )
+            )
+          ) ||
+          isSuperAdmin()
+        );
+
+      allow update: if isVerifiedUser() && isValidId(uid) && isValidUser(incoming()) &&
+        incoming().uid == existing().uid &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        (
+          isSuperAdmin() ||
+          (
+            isOwner(uid) &&
+            incoming().role == existing().role &&
+            incoming().email == existing().email &&
+            incoming().status == existing().status &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'studentId', 'nis', 'kelas', 'updatedAt'])
+          )
+        );
+
+      allow delete: if isVerifiedUser() && isValidId(uid) && isSuperAdmin();
+    }
+
+    // ------------------------------------------------------------------
+    // 2. STAFF INVITES (Admin role pre-assignment by email)
+    // ------------------------------------------------------------------
+    match /staff_invites/{emailId} {
+      allow get: if isVerifiedUser() && isEmailKey(emailId) && (isSuperAdmin() || request.auth.token.email == emailId);
+      allow list: if isVerifiedUser() && isSuperAdmin() && existing().role in ['super_admin', 'panitia', 'pengawas'];
+      allow create: if isVerifiedUser() && isEmailKey(emailId) && isSuperAdmin() &&
+        isValidStaffInvite(incoming()) &&
+        incoming().email == emailId &&
+        incoming().createdAt == request.time;
+      allow update: if isVerifiedUser() && isEmailKey(emailId) && isSuperAdmin() &&
+        isValidStaffInvite(incoming()) &&
+        incoming().email == existing().email &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'role']);
+      allow delete: if isVerifiedUser() && isEmailKey(emailId) && isSuperAdmin();
+    }
+
+    // ------------------------------------------------------------------
+    // 3. STUDENTS (Master voter roster; PII protected)
+    // ------------------------------------------------------------------
+    match /students/{studentId} {
+      allow get: if isVerifiedUser() && isValidId(studentId) && (
+        isStaff() ||
+        existing().linkedUid == request.auth.uid ||
+        existing().email == request.auth.token.email
+      );
+      allow list: if isVerifiedUser() && (
+        isStaff() ||
+        existing().linkedUid == request.auth.uid ||
+        existing().email == request.auth.token.email
+      );
+
+      allow create: if isVerifiedUser() && isValidId(studentId) && isSuperAdmin() &&
+        isValidStudent(incoming()) &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+
+      allow update: if isVerifiedUser() && isValidId(studentId) && isValidStudent(incoming()) &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        (
+          isSuperAdmin() ||
+          (
+            existing().statusAkun == 'aktif' &&
+            existing().email == request.auth.token.email &&
+            existing().linkedUid == '' &&
+            incoming().linkedUid == request.auth.uid &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['linkedUid', 'updatedAt'])
+          )
+        );
+
+      allow delete: if isVerifiedUser() && isValidId(studentId) && isSuperAdmin();
+    }
+
+    // ------------------------------------------------------------------
+    // 4. ELECTIONS
+    // ------------------------------------------------------------------
+    match /elections/{electionId} {
+      allow get: if isVerifiedUser() && isValidId(electionId);
+      allow list: if isVerifiedUser() && existing().status in ['draft', 'dijadwalkan', 'berlangsung', 'ditutup', 'diumumkan'];
+
+      allow create: if isVerifiedUser() && isValidId(electionId) && (isSuperAdmin() || isPanitia()) &&
+        isValidElection(incoming()) &&
+        incoming().createdBy == request.auth.uid &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+
+      allow update: if isVerifiedUser() && isValidId(electionId) && isValidElection(incoming()) &&
+        incoming().createdBy == existing().createdBy &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        (
+          isSuperAdmin() ||
+          (
+            isPanitia() &&
+            existing().status in ['draft', 'dijadwalkan'] &&
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'namaKegiatan', 'deskripsi', 'jenisPemilihan', 'tanggalMulai', 'jamMulai',
+              'tanggalSelesai', 'jamSelesai', 'pesertaBerhak', 'kelasDiikutsertakan', 'updatedAt'
+            ])
+          )
+        );
+
+      allow delete: if isVerifiedUser() && isValidId(electionId) && isSuperAdmin() &&
+        existing().status in ['draft', 'dijadwalkan'];
+    }
+
+    // ------------------------------------------------------------------
+    // 5. CANDIDATES
+    // ------------------------------------------------------------------
+    match /candidates/{candidateId} {
+      allow get: if isVerifiedUser() && isValidId(candidateId);
+      allow list: if isVerifiedUser() && existing().status in ['aktif', 'nonaktif'];
+
+      allow create: if isVerifiedUser() && isValidId(candidateId) && (isSuperAdmin() || isPanitia()) &&
+        isValidCandidate(incoming()) &&
+        exists(/databases/$(database)/documents/elections/$(incoming().electionId)) &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+
+      allow update: if isVerifiedUser() && isValidId(candidateId) && (isSuperAdmin() || isPanitia()) &&
+        isValidCandidate(incoming()) &&
+        incoming().electionId == existing().electionId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        (
+          isSuperAdmin() ||
+          (
+            isPanitia() &&
+            get(/databases/$(database)/documents/elections/$(existing().electionId)).data.status in ['draft', 'dijadwalkan'] &&
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'nomorUrut', 'fotoUrl', 'namaKetua', 'namaWakilKetua', 'kelas',
+              'visi', 'misi', 'programKerja', 'motto', 'profilSingkat', 'status', 'updatedAt'
+            ])
+          )
+        );
+
+      allow delete: if isVerifiedUser() && isValidId(candidateId) && (isSuperAdmin() || isPanitia()) &&
+        get(/databases/$(database)/documents/elections/$(existing().electionId)).data.status in ['draft', 'dijadwalkan'];
+    }
+
+    // ------------------------------------------------------------------
+    // 6. ELIGIBLE VOTERS (Separated from ballots)
+    // ------------------------------------------------------------------
+    match /eligible_voters/{eligibilityId} {
+      allow get: if isVerifiedUser() && isValidId(eligibilityId) && (
+        isStaff() || existing().voterUid == request.auth.uid
+      );
+      allow list: if isVerifiedUser() && (
+        isStaff() || existing().voterUid == request.auth.uid
+      );
+
+      allow create: if isVerifiedUser() && isValidId(eligibilityId) && isValidEligibleVoter(incoming()) &&
+        incoming().createdAt == request.time &&
+        exists(/databases/$(database)/documents/elections/$(incoming().electionId)) &&
+        exists(/databases/$(database)/documents/students/$(incoming().studentId)) &&
+        (
+          isSuperAdmin() ||
+          (
+            isPanitia() &&
+            incoming().status == 'eligible'
+          ) ||
+          (
+            eligibilityId == incoming().electionId + '_' + request.auth.uid &&
+            incoming().voterUid == request.auth.uid &&
+            incoming().status == 'eligible' &&
+            get(/databases/$(database)/documents/students/$(incoming().studentId)).data.linkedUid == request.auth.uid &&
+            get(/databases/$(database)/documents/students/$(incoming().studentId)).data.statusAkun == 'aktif' &&
+            get(/databases/$(database)/documents/students/$(incoming().studentId)).data.kelas == incoming().kelas &&
+            get(/databases/$(database)/documents/elections/$(incoming().electionId)).data.status in ['dijadwalkan', 'berlangsung'] &&
+            (
+              get(/databases/$(database)/documents/elections/$(incoming().electionId)).data.pesertaBerhak == 'semua_aktif' ||
+              incoming().kelas in get(/databases/$(database)/documents/elections/$(incoming().electionId)).data.kelasDiikutsertakan
+            )
+          )
+        );
+
+      allow update: if isVerifiedUser() && isValidId(eligibilityId) && isSuperAdmin() &&
+        isValidEligibleVoter(incoming()) &&
+        incoming().electionId == existing().electionId &&
+        incoming().studentId == existing().studentId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['voterUid', 'status', 'kelas', 'tingkat', 'namaLengkap', 'nis']);
+
+      allow delete: if isVerifiedUser() && isValidId(eligibilityId) && isSuperAdmin();
+    }
+
+    // ------------------------------------------------------------------
+    // 7. VOTER STATUS (Tracks participation ONLY; NEVER stores candidateId)
+    // ------------------------------------------------------------------
+    match /voter_status/{statusId} {
+      allow get: if isVerifiedUser() && isValidId(statusId) && (
+        isStaff() || existing().voterUid == request.auth.uid
+      );
+      allow list: if isVerifiedUser() && (
+        isStaff() || existing().voterUid == request.auth.uid
+      );
+
+      allow create: if isVerifiedUser() && isValidId(statusId) && isValidVoterStatus(incoming()) &&
+        statusId == incoming().electionId + '_' + request.auth.uid &&
+        incoming().voterUid == request.auth.uid &&
+        incoming().hasVoted == true &&
+        incoming().votedAt == request.time &&
+        get(/databases/$(database)/documents/elections/$(incoming().electionId)).data.status == 'berlangsung' &&
+        exists(/databases/$(database)/documents/eligible_voters/$(statusId)) &&
+        get(/databases/$(database)/documents/eligible_voters/$(statusId)).data.status == 'eligible' &&
+        existsAfter(/databases/$(database)/documents/vote_locks/$(statusId));
+
+      allow update, delete: if false;
+    }
+
+    // ------------------------------------------------------------------
+    // 8. VOTE LOCKS (Unreadable write-once nonce enforcing strict 1:1 ballot)
+    // ------------------------------------------------------------------
+    match /vote_locks/{lockId} {
+      allow read, list, update, delete: if false;
+
+      allow create: if isVerifiedUser() && isValidId(lockId) && isValidVoteLock(incoming()) &&
+        lockId == incoming().electionId + '_' + request.auth.uid &&
+        incoming().createdAt == request.time &&
+        !exists(/databases/$(database)/documents/voter_status/$(lockId)) &&
+        get(/databases/$(database)/documents/elections/$(incoming().electionId)).data.status == 'berlangsung' &&
+        exists(/databases/$(database)/documents/eligible_voters/$(lockId)) &&
+        get(/databases/$(database)/documents/eligible_voters/$(lockId)).data.status == 'eligible' &&
+        existsAfter(/databases/$(database)/documents/voter_status/$(lockId)) &&
+        existsAfter(/databases/$(database)/documents/votes/$(incoming().voteId)) &&
+        getAfter(/databases/$(database)/documents/votes/$(incoming().voteId)).data.electionId == incoming().electionId;
+    }
+
+    // ------------------------------------------------------------------
+    // 9. VOTES (Strictly anonymous ballot box — zero PII, immutable forever)
+    // ------------------------------------------------------------------
+    match /votes/{voteId} {
+      allow get: if isVerifiedUser() && isValidId(voteId) &&
+        (isSuperAdmin() || isPengawas()) &&
+        get(/databases/$(database)/documents/elections/$(existing().electionId)).data.status in ['ditutup', 'diumumkan'];
+
+      allow list: if isVerifiedUser() && (isSuperAdmin() || isPengawas()) && existing().electionId is string;
+
+      allow create: if isVerifiedUser() && isValidId(voteId) && isValidVote(incoming()) &&
+        incoming().isValid == true &&
+        incoming().createdAt == request.time &&
+        get(/databases/$(database)/documents/elections/$(incoming().electionId)).data.status == 'berlangsung' &&
+        exists(/databases/$(database)/documents/candidates/$(incoming().candidateId)) &&
+        get(/databases/$(database)/documents/candidates/$(incoming().candidateId)).data.electionId == incoming().electionId &&
+        get(/databases/$(database)/documents/candidates/$(incoming().candidateId)).data.status == 'aktif' &&
+        !exists(/databases/$(database)/documents/vote_locks/$(incoming().electionId + '_' + request.auth.uid)) &&
+        existsAfter(/databases/$(database)/documents/vote_locks/$(incoming().electionId + '_' + request.auth.uid)) &&
+        getAfter(/databases/$(database)/documents/vote_locks/$(incoming().electionId + '_' + request.auth.uid)).data.voteId == voteId;
+
+      allow update, delete: if false;
+    }
+
+    // ------------------------------------------------------------------
+    // 10. ELECTION RESULTS (Official verified aggregates)
+    // ------------------------------------------------------------------
+    match /election_results/{electionId} {
+      allow get: if isVerifiedUser() && isValidId(electionId) && (
+        isSuperAdmin() || isPengawas() || existing().published == true
+      );
+      allow list: if isVerifiedUser() && (
+        isSuperAdmin() || isPengawas() || existing().published == true
+      );
+
+      allow create: if isVerifiedUser() && isValidId(electionId) && (isSuperAdmin() || isPengawas()) &&
+        isValidElectionResult(incoming()) &&
+        incoming().electionId == electionId &&
+        incoming().verifiedByUid == request.auth.uid &&
+        incoming().computedAt == request.time &&
+        get(/databases/$(database)/documents/elections/$(electionId)).data.status in ['ditutup', 'diumumkan'];
+
+      allow update: if isVerifiedUser() && isValidId(electionId) && (isSuperAdmin() || isPengawas()) &&
+        isValidElectionResult(incoming()) &&
+        incoming().electionId == existing().electionId &&
+        incoming().verifiedByUid == request.auth.uid &&
+        incoming().computedAt == request.time &&
+        get(/databases/$(database)/documents/elections/$(electionId)).data.status in ['ditutup', 'diumumkan'] &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'totalRegistered', 'totalVotes', 'totalValidVotes', 'totalInvalidVotes',
+          'candidateTotals', 'verifiedByName', 'verifiedByUid', 'published', 'computedAt'
+        ]);
+
+      allow delete: if isVerifiedUser() && isValidId(electionId) && isSuperAdmin();
+    }
+
+    // ------------------------------------------------------------------
+    // 11. ANNOUNCEMENTS (Internal notifications)
+    // ------------------------------------------------------------------
+    match /announcements/{announcementId} {
+      allow get: if isVerifiedUser() && isValidId(announcementId);
+      allow list: if isVerifiedUser() && existing().kategori in ['pengumuman', 'segera_dimulai', 'berlangsung', 'pengingat', 'ditutup', 'hasil'];
+
+      allow create: if isVerifiedUser() && isValidId(announcementId) && (isSuperAdmin() || isPanitia()) &&
+        isValidAnnouncement(incoming()) &&
+        incoming().createdBy == request.auth.uid &&
+        incoming().createdAt == request.time;
+
+      allow update: if isVerifiedUser() && isValidId(announcementId) && (isSuperAdmin() || isPanitia()) &&
+        isValidAnnouncement(incoming()) &&
+        incoming().createdBy == existing().createdBy &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['judul', 'isi', 'kategori']);
+
+      allow delete: if isVerifiedUser() && isValidId(announcementId) && (isSuperAdmin() || isPanitia());
+    }
+
+    // ------------------------------------------------------------------
+    // 12. AUDIT LOGS (Administrative events only; immutable)
+    // ------------------------------------------------------------------
+    match /audit_logs/{logId} {
+      allow get: if isVerifiedUser() && isValidId(logId) && (isSuperAdmin() || isPengawas());
+      allow list: if isVerifiedUser() && (isSuperAdmin() || isPengawas()) && existing().actorUid is string;
+
+      allow create: if isVerifiedUser() && isValidId(logId) && isStaff() &&
+        isValidAuditLog(incoming()) &&
+        incoming().actorUid == request.auth.uid &&
+        incoming().createdAt == request.time;
+
+      allow update, delete: if false;
+    }
+
+    // ------------------------------------------------------------------
+    // 13. SCHOOL SETTINGS
+    // ------------------------------------------------------------------
+    match /school_settings/{settingId} {
+      allow get: if isVerifiedUser() && isValidId(settingId);
+      allow list: if isVerifiedUser() && existing().namaSekolah is string;
+
+      allow create: if isVerifiedUser() && isValidId(settingId) && isSuperAdmin() &&
+        isValidSchoolSettings(incoming()) &&
+        incoming().updatedAt == request.time;
+
+      allow update: if isVerifiedUser() && isValidId(settingId) && isSuperAdmin() &&
+        isValidSchoolSettings(incoming()) &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'namaSekolah', 'namaAplikasi', 'alamat', 'tahunAjaran',
+          'kepalaSekolah', 'ketuaPanitia', 'namaPengawas', 'logoUrl', 'updatedAt'
+        ]);
+
+      allow delete: if false;
+    }
+  }
+}
